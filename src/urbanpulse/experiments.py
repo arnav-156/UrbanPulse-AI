@@ -40,7 +40,10 @@ def resolve(name: str, specs: dict[str, dict]) -> dict:
     return out
 
 
-def folds() -> list[tuple[str, pd.Timestamp, pd.Timestamp]]:
+Window = tuple[str, pd.Timestamp, pd.Timestamp]
+
+
+def folds() -> list[Window]:
     cfg = load_config()["splits"]
     out = []
     for m in cfg["validation_months"]:
@@ -50,6 +53,13 @@ def folds() -> list[tuple[str, pd.Timestamp, pd.Timestamp]]:
             raise ValueError(f"Validation month {m} overlaps the final holdout")
         out.append((m, start, end))
     return out
+
+
+def holdout() -> list[Window]:
+    """The frozen final test period, as calendar months. Only scripts/final_eval.py uses it."""
+    cfg = load_config()["splits"]
+    starts = pd.date_range(cfg["holdout_start"], cfg["holdout_end"], freq="MS", inclusive="left")
+    return [(f"{s:%Y-%m}", s, s + pd.offsets.MonthBegin(1)) for s in starts]
 
 
 def train_rows(ds: Dataset, end: pd.Timestamp, stride: int, history_days: int | None) -> np.ndarray:
@@ -79,13 +89,16 @@ def git_commit() -> str:
     return git("rev-parse", "--short", "HEAD") + ("+dirty" if git("status", "--porcelain") else "")
 
 
-def summarise(ds: Dataset, preds: dict[str, np.ndarray]) -> dict[str, Any]:
-    """Fold, pooled, segment and zone metrics for predictions keyed by fold name."""
+def summarise(
+    ds: Dataset, preds: dict[str, np.ndarray], windows: list[Window] | None = None
+) -> dict[str, Any]:
+    """Fold, pooled, segment and zone metrics for predictions keyed by window name."""
+    windows = windows or folds()
     out: dict[str, Any] = {"folds": {}}
     ys, ps, tss = [], [], []
     train_y = ds.y[ds.mask(load_config()["splits"]["train_start"], folds()[0][1])]
     peak, low = np.nanquantile(train_y, [0.9, 0.5])
-    for name, start, end in folds():
+    for name, start, end in windows:
         m = ds.mask(start, end)
         out["folds"][name] = metrics(ds.y[m], preds[name])
         ys.append(ds.y[m]), ps.append(preds[name]), tss.append(ds.ts[m])
@@ -98,20 +111,34 @@ def summarise(ds: Dataset, preds: dict[str, np.ndarray]) -> dict[str, Any]:
     return out
 
 
-def pooled_daily(ds: Dataset, preds: dict[str, np.ndarray]) -> pd.Series:
+def pooled_daily(
+    ds: Dataset, preds: dict[str, np.ndarray], windows: list[Window] | None = None
+) -> pd.Series:
     return pd.concat(
-        daily_mae(ds.ts[ds.mask(s, e)], ds.y[ds.mask(s, e)], preds[n]) for n, s, e in folds()
+        daily_mae(ds.ts[ds.mask(s, e)], ds.y[ds.mask(s, e)], preds[n])
+        for n, s, e in windows or folds()
     )
 
 
-def compare(ds: Dataset, ref: dict[str, np.ndarray], new: dict[str, np.ndarray]) -> dict[str, Any]:
-    r = {n: metrics(ds.y[ds.mask(s, e)], ref[n]) for n, s, e in folds()}
-    m = {n: metrics(ds.y[ds.mask(s, e)], new[n]) for n, s, e in folds()}
-    out: dict[str, Any] = paired_bootstrap(pooled_daily(ds, ref), pooled_daily(ds, new))
+def compare(
+    ds: Dataset,
+    ref: dict[str, np.ndarray],
+    new: dict[str, np.ndarray],
+    windows: list[Window] | None = None,
+) -> dict[str, Any]:
+    """Paired comparison of two models on identical windows."""
+    windows = windows or folds()
+    r = {n: metrics(ds.y[ds.mask(s, e)], ref[n]) for n, s, e in windows}
+    m = {n: metrics(ds.y[ds.mask(s, e)], new[n]) for n, s, e in windows}
+    daily = pooled_daily(ds, ref, windows), pooled_daily(ds, new, windows)
+    out: dict[str, Any] = paired_bootstrap(*daily)
     out["folds_improved"] = sum(m[n]["mae"] < r[n]["mae"] for n in r)
     n = [r[k]["n"] for k in r]
     dev = [np.average([d[k]["poisson_deviance"] for k in r], weights=n) for d in (r, m)]
     out["deviance_change"] = float(dev[1] / dev[0] - 1)
+    y = np.concatenate([ds.y[ds.mask(s, e)] for _, s, e in windows])
+    z = [zone_mae(y, np.concatenate([d[k] for k, _, _ in windows])) for d in (ref, new)]
+    out["zones_improved"] = int((z[1] < z[0]).sum())
     return out
 
 

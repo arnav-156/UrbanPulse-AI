@@ -40,6 +40,27 @@ LGBM_DEFAULTS: dict[str, Any] = {
 }
 
 
+class PerZone:
+    """Independent model per zone (column 0 is the zone id), for the global-vs-local test."""
+
+    def __init__(self, params: dict[str, Any]) -> None:
+        self.params = params
+        self.models: dict[float, HistGradientBoostingRegressor] = {}
+
+    def fit(self, x: np.ndarray, y: np.ndarray) -> "PerZone":
+        for z in np.unique(x[:, 0]):
+            m = x[:, 0] == z
+            self.models[z] = HistGradientBoostingRegressor(**self.params).fit(x[m, 1:], y[m])
+        return self
+
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        out = np.empty(len(x))
+        for z in np.unique(x[:, 0]):
+            m = x[:, 0] == z
+            out[m] = self.models[z].predict(x[m, 1:])
+        return out
+
+
 class CountModel:
     """Thin wrapper keeping column names with the estimator and enforcing valid counts."""
 
@@ -54,6 +75,8 @@ class CountModel:
             return HistGradientBoostingRegressor(
                 categorical_features=cat or None, random_state=self.seed, **p
             )
+        if self.kind == "hgb_per_zone":
+            return PerZone(HGB_DEFAULTS | {"random_state": self.seed} | self.params)
         if self.kind == "lgbm":
             return lgb.LGBMRegressor(random_state=self.seed, **(LGBM_DEFAULTS | self.params))
         if self.kind == "rf":
@@ -76,7 +99,9 @@ class CountModel:
                     ("signed", make_pipeline(SimpleImputer(), StandardScaler()), sgn),
                 ]
             )
-            return make_pipeline(prep, PoissonRegressor(**({"alpha": 1e-4} | self.params)))
+            return make_pipeline(
+                prep, PoissonRegressor(**({"alpha": 1e-4, "max_iter": 1000} | self.params))
+            )
         raise ValueError(f"Unknown model kind {self.kind!r}")
 
     def fit(self, x: np.ndarray, y: np.ndarray) -> "CountModel":

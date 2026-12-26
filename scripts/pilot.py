@@ -49,7 +49,9 @@ if __name__ == "__main__":
             ).reshape(-1, len(zones))
         res = {w: {k: metrics(y[m], v[m]) for k, v in preds.items()} for w, m in windows.items()}
         results[f"lead_{lead}"] = res
-        print(f"\nlead {lead}: fit+predict {time.time() - t0:.0f}s, {train.sum() * len(zones)} rows")
+        print(
+            f"\nlead {lead}: fit+predict {time.time() - t0:.0f}s, {train.sum() * len(zones)} rows"
+        )
         for w, r in res.items():
             print(w, pd.DataFrame(r).T.round(3).to_string(), sep="\n")
     (EXPERIMENTS / "pilot.json").write_text(json.dumps(results, indent=2) + "\n")

@@ -21,7 +21,7 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "NPY", "PD"]
-ignore = ["PD901", "PD011"]
+ignore = ["PD010", "PD011"]  # pivot is wanted: it rejects duplicates
 
 [tool.mypy]
 files = ["src"]

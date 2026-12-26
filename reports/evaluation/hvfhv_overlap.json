@@ -1,0 +1,22 @@
+{
+  "window": [
+    "2026-08-05 08:00",
+    "2026-08-05 12:00"
+  ],
+  "uber_hvfhv_trips": 94831,
+  "other_ehail": {
+    "trips": 1161,
+    "match_60s": 0.1137,
+    "match_2s": 0.0086
+  },
+  "street_hail_yellow": {
+    "trips": 16368,
+    "match_60s": 0.1549,
+    "match_2s": 0.0075
+  },
+  "uber_dispatched_yellow": {
+    "trips": 3132,
+    "match_60s": 0.1098,
+    "match_2s": 0.0054
+  }
+}

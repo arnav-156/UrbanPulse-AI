@@ -63,7 +63,9 @@ def download(months: list[str] | None = None) -> dict:
     names = {
         "taxi_zone_lookup.csv": "misc/taxi_zone_lookup.csv",
         "taxi_zones.zip": "misc/taxi_zones.zip",
-        **{f"yellow_tripdata_{m}.parquet": f"trip-data/yellow_tripdata_{m}.parquet" for m in months},
+        **{
+            f"yellow_tripdata_{m}.parquet": f"trip-data/yellow_tripdata_{m}.parquet" for m in months
+        },
     }
     RAW.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
