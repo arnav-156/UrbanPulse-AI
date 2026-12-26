@@ -34,63 +34,73 @@ hypothesis = "Demand relative to its usual level at the origin (surprise) carrie
 add_groups = ["surprise"]
 
 [E04]
-parent = "E03"
+parent = "E02"
 hypothesis = "Lags that land on a holiday mislead the model; telling it so should cut holiday error."
 add_groups = ["holiday_ctx"]
 
 [E05]
-parent = "E03"
+parent = "E02"
 hypothesis = "Recent drop-offs put empty taxis in a zone and precede pickups there."
 add_groups = ["dropoffs"]
 
 [E06]
-parent = "E03"
+parent = "E02"
 hypothesis = "Rain and cold observed at the origin shift demand beyond what recent demand shows."
 add_groups = ["weather"]
 
 [E07]
-parent = "E03"
+parent = "E02"
 hypothesis = "Ablation: neighbouring-zone demand adds information beyond a zone's own history."
-drop_features = ["adjacent_prev_15", "nearby_prev_15", "adjacent_surprise_1h"]
+drop_features = ["adjacent_prev_15", "nearby_prev_15"]
 simplify = true
 
 [E08]
-parent = "E03"
+parent = "E02"
 hypothesis = "LightGBM's leaf-wise growth and native categoricals fit better than scikit-learn's implementation."
 model = "lgbm"
 
 [E09]
-parent = "E03"
+parent = "E02"
 hypothesis = "Training on 1 in 5 intervals instead of 1 in 11 reduces variance."
 stride = 5
 
 [E10]
-parent = "E03"
+parent = "E02"
 hypothesis = "A slower learning rate with more trees generalises better."
 params = { learning_rate = 0.05, max_iter = 500 }
 
 [E11]
-parent = "E03"
+parent = "E02"
 hypothesis = "Demand drifts, so the last 90 days are more relevant than the full history."
 history_days = 90
 
 [E12]
-parent = "E03"
+parent = "E02"
 hypothesis = "A regularised linear Poisson model is competitive once good lag features exist."
 model = "poisson_glm"
 
 [E13]
-parent = "E03"
+parent = "E02"
 hypothesis = "A random forest is competitive with boosting on these features."
 model = "rf"
 
 [E14]
-parent = "E03"
+parent = "E02"
 hypothesis = "Zones behave differently enough that one model per zone beats a global model."
 model = "hgb_per_zone"
 params = { max_leaf_nodes = 15, min_samples_leaf = 30, max_iter = 100 }
 
 [E15]
-parent = "E03"
+parent = "E02"
 hypothesis = "Optimising absolute error directly lowers MAE (expected cost: biased totals)."
 params = { loss = "absolute_error" }
+
+[E16]
+parent = "E09"
+hypothesis = "The gains from more data (E09) and slower learning (E10) add up."
+params = { learning_rate = 0.05, max_iter = 500 }
+
+[E17]
+parent = "E16"
+hypothesis = "Error is still variance-limited, so training on every interval helps further."
+stride = 1

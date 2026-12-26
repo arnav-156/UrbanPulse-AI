@@ -101,7 +101,9 @@ def summarise(
     for name, start, end in windows:
         m = ds.mask(start, end)
         out["folds"][name] = metrics(ds.y[m], preds[name])
-        ys.append(ds.y[m]), ps.append(preds[name]), tss.append(ds.ts[m])
+        ys.append(ds.y[m])
+        ps.append(preds[name])
+        tss.append(ds.ts[m])
     y, p = np.concatenate(ys), np.concatenate(ps)
     ts = pd.DatetimeIndex(np.concatenate(tss))
     out["pooled"] = metrics(y, p)
@@ -184,7 +186,7 @@ def run(name: str, ds: Dataset, lead: int) -> dict:
         preds[fold] = model.predict(ds.matrix(m, model.columns)).reshape(m.sum(), -1)
         print(name, fold, metrics(ds.y[m], preds[fold]), f"{time.time() - t:.0f}s", flush=True)
     PREDS.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(PREDS / f"{name}_lead{lead}.npz", **preds)
+    np.savez_compressed(PREDS / f"{name}_lead{lead}.npz", **preds)  # type: ignore[arg-type]
     entry = {
         "experiment": name,
         "utc": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -220,6 +222,6 @@ def run_baselines(ds: Dataset, lead: int) -> dict[str, dict]:
     PREDS.mkdir(parents=True, exist_ok=True)
     for b in next(iter(by_fold.values())):
         preds = {n: by_fold[n][b][ds.mask(s, e)] for n, s, e in folds()}
-        np.savez_compressed(PREDS / f"{b}_lead{lead}.npz", **preds)
+        np.savez_compressed(PREDS / f"{b}_lead{lead}.npz", **preds)  # type: ignore[arg-type]
         out[b] = summarise(ds, preds)
     return out

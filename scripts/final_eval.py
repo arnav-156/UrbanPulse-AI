@@ -1,7 +1,8 @@
 """Score the selected model on the frozen holdout, once.
 
     python scripts/final_eval.py            first and only scoring; refuses to run twice
-    python scripts/final_eval.py --verify   refit from scratch and check the stored numbers
+    python scripts/final_eval.py --verify   refit, check the stored numbers, rebuild model and
+                                            predictions (needed after a fresh clone)
 
 Selection happens beforehand in configs/default.toml [final], using validation months only.
 """
@@ -65,7 +66,6 @@ if __name__ == "__main__":
                 a, b = old[k]["pooled"][m], scores[k]["pooled"][m]
                 assert np.isclose(a, b, rtol=1e-6), f"{k} {m}: stored {a}, recomputed {b}"
         print("Reproduced:", {m: round(v, 4) for m, v in scores[MODEL]["pooled"].items()})
-        raise SystemExit
 
     # Intervals are calibrated on out-of-sample validation residuals, all before the holdout.
     val = load_preds(final["experiment"], lead)
@@ -103,7 +103,8 @@ if __name__ == "__main__":
         "model_vs": {k: compare(ds, preds[k], preds[MODEL], windows) for k in base if k != "zero"},
         "intervals": cov,
     }
-    RESULTS.write_text(json.dumps(result, indent=2) + "\n")
+    if not verify:
+        RESULTS.write_text(json.dumps(result, indent=2) + "\n")
     save_bundle(Bundle(model, ci, lead, meta))
 
     n_t, n_z = y.shape
