@@ -30,6 +30,6 @@ value = 42
 
 [final]
 # Chosen on validation months only, before scripts/final_eval.py ever read the holdout.
-experiment = "E16"
-stride = 5
+experiment = "E17"
+stride = 1
 interval_level = 0.8
