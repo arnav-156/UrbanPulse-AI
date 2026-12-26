@@ -1,0 +1,55 @@
+# Experiment definitions. Each changes ONE thing relative to `parent`.
+# Acceptance rule, fixed before any run (scored on the rolling-origin validation months only):
+#   accept if pooled MAE falls by >= 0.5% vs parent, the day-block bootstrap 95% CI excludes 0,
+#   at least 4 of 5 folds improve, and pooled Poisson deviance does not rise.
+# Simplifications (`simplify = true`) are accepted if MAE rises by < 0.25%.
+
+[rule]
+min_rel_gain = 0.005
+min_folds = 4
+max_simplify_loss = 0.0025
+# Development fits use every n-th 15-minute interval (all zones). Keeps the loop laptop-sized;
+# E09 measures what the final fit gains from using more of the data.
+train_stride = 11
+
+[E00]
+hypothesis = "Reference: HistGradientBoosting (Poisson) on the required feature set."
+model = "hgb"
+groups = ["zone", "calendar", "lags", "spatial"]
+
+[E01]
+parent = "E00"
+hypothesis = "Month has never been seen for most validation months, so trees can only misuse it; dropping it should not hurt."
+drop = ["month"]
+simplify = true
+
+[E02]
+parent = "E01"
+hypothesis = "One lagged week is a noisy estimate of the slot's level; averaging four weeks reduces variance."
+add_groups = ["seasonal"]
+
+[E03]
+parent = "E02"
+hypothesis = "Demand relative to its usual level at the origin (surprise) carries over to the target interval."
+add_groups = ["surprise"]
+
+[E04]
+parent = "E03"
+hypothesis = "Lags that land on a holiday mislead the model; telling it so should cut holiday error."
+add_groups = ["holiday_ctx"]
+
+[E05]
+parent = "E03"
+hypothesis = "Recent drop-offs put empty taxis in a zone and precede pickups there."
+add_groups = ["dropoffs"]
+
+[E06]
+parent = "E03"
+hypothesis = "Rain and cold observed at the origin shift demand beyond what recent demand shows."
+add_groups = ["weather"]
+
+[E07]
+parent = "E03"
+hypothesis = "Ablation: neighbouring-zone demand adds information beyond a zone's own history."
+drop_features = ["adjacent_prev_15", "nearby_prev_15", "adjacent_surprise_1h"]
+simplify = true

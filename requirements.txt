@@ -1,0 +1,14 @@
+duckdb
+pandas
+pyarrow
+numpy
+scikit-learn
+lightgbm
+geopandas
+holidays
+streamlit
+pydeck
+altair
+pytest
+ruff
+mypy
