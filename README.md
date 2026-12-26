@@ -7,7 +7,30 @@ This is an offline research and demonstration system built on historical public 
 dispatch, driver-routing or real-time system, and it does not predict individual passengers,
 addresses or driver availability.
 
-<!-- RESULTS -->
+## Result
+
+On two months the model never saw (September and October 2026, 386,496 zone-intervals), it is off by
+**3.32 pickups on average**, where the average count is 18. That is 30% better than repeating the
+previous interval and 18% better than the strongest simple rule, on every one of the 61 days.
+
+| Method | MAE | RMSE | Poisson deviance | WAPE | Bias |
+|---|---|---|---|---|---|
+| **UrbanPulse model** | **3.32** | **5.52** | **1.30** | **18.4%** | -0.19 |
+| Zone x time-of-week mean | 4.03 | 7.20 | 1.85 | 22.3% | -0.82 |
+| Mean of last 4 weeks | 4.35 | 7.78 | 2.24 | 24.1% | -1.40 |
+| Previous 15 minutes | 4.73 | 7.92 | 2.92 | 26.3% | -0.01 |
+| Same time last week | 4.98 | 8.65 | 3.29 | 27.6% | -0.62 |
+| Same time yesterday | 6.18 | 11.47 | 5.00 | 34.3% | -0.17 |
+| Always zero | 18.03 | 29.26 | 200.4 | 100% | -18.03 |
+
+It does not help everywhere. It is no better than repeating the last interval during sudden surges,
+and it gains nothing in a few zones with almost no pickups. Its 80% prediction intervals covered 80.7%
+of outcomes overall, but between 64% and 97% in single zones.
+
+![Dashboard: predicted pickups per zone as 3D bars over Manhattan, beside the busiest and quietest zones](docs/dashboard.jpg)
+
+*Offline prediction for 15 October 2026, 18:00-18:15, beside what happened. Map: OpenStreetMap
+contributors, CARTO.*
 
 ## Why 15 minutes
 
@@ -48,7 +71,7 @@ pip install -e .
 ```
 python scripts/download_data.py        # about 1 GB; resumes if interrupted
 python scripts/build_dataset.py        # audit, demand grid, features
-python scripts/run_experiments.py baselines E00 E01 E02 E09 E16
+python scripts/run_experiments.py baselines E00 E01 E02 E09 E16 E17
 python scripts/final_eval.py --verify  # refit and check the committed holdout metrics
 ```
 
@@ -85,6 +108,7 @@ configs/      data coverage, splits, experiment definitions and acceptance rule
 src/urbanpulse/   ingestion, cleaning, features, models, evaluation, intervals, serving, map
 scripts/      pipeline steps and one-off studies
 experiments/  registry.jsonl (every run, accepted or not) and baseline scores
+docs/         dashboard screenshot
 reports/      metrics behind every number in the documents, and the final audit
 dashboard/    Streamlit app
 tests/        data, feature, leakage, model, experiment and app tests

@@ -76,7 +76,7 @@ if __name__ == "__main__":
     check("features_recomputed_cell_by_cell", wrong == 0, "300 cells x 6 features")
 
     ends = [(ds.ts[train_rows(ds, s, 1, None)].max(), s) for _, s, _ in [*folds(), *holdout()]]
-    check("training_precedes_every_scored_window", all(a < b for a, b in ends[:-1]))
+    check("training_precedes_every_scored_window", all(a < b for a, b in ends))
 
     runs, specs = registry(), load_specs()
     hold = cfg["splits"]["holdout_start"][:7]
@@ -86,6 +86,8 @@ if __name__ == "__main__":
     check("every_defined_experiment_is_recorded", not missing, str(missing or ""))
 
     res = json.loads((REPORTS / "evaluation" / "final_results.json").read_text())
+    fit_end, start = res["train_period"][1], cfg["splits"]["holdout_start"]
+    check("final_model_trained_only_before_the_holdout", fit_end == start, f"fit ends {fit_end}")
     pred = pd.read_parquet(PROCESSED / "holdout_predictions.parquet").dropna(subset=["actual"])
     g = grid.loc[pred["ts"].min() : pred["ts"].max()].to_numpy().ravel()
     same = np.array_equal(pred["actual"].to_numpy(), g[~np.isnan(g)])

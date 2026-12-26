@@ -69,7 +69,7 @@ def demand_map(frame: pd.DataFrame, geojson: dict, mode: str, vmax: float) -> pd
     layers = [
         pdk.Layer(
             "GeoJsonLayer", geojson, stroked=True, filled=True, line_width_min_pixels=1,
-            get_fill_color=[70, 80, 95, 70], get_line_color=[156, 156, 156, 140],
+            get_fill_color=[51, 140, 237, 40], get_line_color=[205, 205, 205, 255],
         ),
         *(
             pdk.Layer(
@@ -83,7 +83,7 @@ def demand_map(frame: pd.DataFrame, geojson: dict, mode: str, vmax: float) -> pd
     return pdk.Deck(
         layers=layers,
         initial_view_state=pdk.ViewState(
-            latitude=40.772, longitude=-73.972, zoom=11.1, pitch=52, bearing=-14
+            latitude=40.776, longitude=-73.972, zoom=11.0, pitch=48, bearing=29
         ),
         map_provider="carto",
         map_style="dark",

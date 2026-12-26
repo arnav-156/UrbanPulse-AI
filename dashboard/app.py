@@ -1,6 +1,10 @@
 """UrbanPulse AI dashboard.  Run: streamlit run dashboard/app.py"""
 
 import json
+import os
+
+# One forecast is 66 rows. Threads only add waiting on a busy machine. Must precede scikit-learn.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import altair as alt
 import numpy as np
@@ -36,6 +40,17 @@ LABELS = {
     "zone_time_of_week_mean": "Zone x time-of-week mean",
     "rolling_4_week_mean": "Mean of last 4 weeks",
     "zero": "Always zero",
+}
+SEGMENTS = {
+    "weekday": "Weekday",
+    "weekend": "Weekend",
+    "night_00_06": "Night, 00-06",
+    "morning_06_12": "Morning, 06-12",
+    "afternoon_12_18": "Afternoon, 12-18",
+    "evening_18_24": "Evening, 18-24",
+    "peak": "Busy cells, 51 or more",
+    "mid": "Medium cells, 10-50",
+    "low": "Quiet cells, 9 or fewer",
 }
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -149,7 +164,7 @@ def overview() -> None:
     c[4].metric(
         "Holdout MAE", f"{pooled['mae']:.2f}", help="Pickups per zone per 15 min, Sep-Oct 2026"
     )
-    left, right = st.columns([3, 1.3])
+    left, right = st.columns([3, 1.5])
     with left:
         show_map(now, "ov")
     with right:
@@ -178,7 +193,7 @@ def live_style() -> None:
     c[1].metric("Forecast interval", f"{target:%H:%M}-{target + STEP:%H:%M}")
     c[2].metric("Predicted pickups", f"{f['predicted'].sum():,.0f}")
     c[3].metric("What happened", f"{f['actual'].sum():,.0f}" if seen else "Not in the data")
-    left, right = st.columns([3, 1.6])
+    left, right = st.columns([3, 1.9])
     with left:
         show_map(f, "live")
     with right:
@@ -188,7 +203,7 @@ def live_style() -> None:
             "where drivers are, and it is not dispatch advice."
         )
         f["change"] = f["predicted"] - f["latest"]
-        t = f.sort_values("change", ascending=False)[["name", "latest", "predicted", "change"]]
+        t = f.sort_values("change", ascending=False)[["name", "change", "latest", "predicted"]]
         num = {
             "name": "Zone",
             "latest": st.column_config.NumberColumn("Observed", format="%.0f"),
@@ -202,7 +217,8 @@ def live_style() -> None:
     st.dataframe(
         table.sort_values("predicted", ascending=False),
         hide_index=True,
-        column_config={
+        column_config={"zone": "Zone ID", "name": "Zone"}
+        | {
             c: st.column_config.NumberColumn(c.capitalize(), format="%.1f")
             for c in ("predicted", "lower", "upper", "actual")
         },
@@ -232,7 +248,9 @@ def historical() -> None:
     st.subheader("Average pickups per 15 minutes by hour")
     hourly = s.groupby(["kind", "hour"], as_index=False)["pickups"].mean()
     colour = alt.Color(
-        "kind:N", title=None, scale=alt.Scale(["Weekday", "Weekend"], [PREDICTED, ACTUAL])
+        "kind:N",
+        title=None,
+        scale=alt.Scale(domain=["Weekday", "Weekend"], range=[PREDICTED, ACTUAL]),
     )
     st.altair_chart(
         alt.Chart(hourly)
@@ -283,11 +301,12 @@ def historical() -> None:
         .mark_bar(size=14, cornerRadiusEnd=4, color=PREDICTED)
         .encode(
             alt.X("share:Q", title="Share of intervals in the top ten", axis=alt.Axis(format="%")),
-            alt.Y("Zone:N", sort="-x", title=None, axis=alt.Axis(labelLimit=240)),
+            alt.Y("Zone:N", sort="-x", title=None,
+                  axis=alt.Axis(labelLimit=240, labelOverlap=False)),
             tooltip=["Zone", alt.Tooltip("share", format=".0%"),
                      alt.Tooltip("mean", title="Mean pickups per 15 min", format=".1f")],
         )
-        .properties(height=360)
+        .properties(height=420)
     )  # fmt: skip
 
 
@@ -302,16 +321,18 @@ def evaluation() -> None:
     rows = [{"Method": LABELS[k], **v["pooled"]} for k, v in r["models"].items() if k != "zero"]
     t = pd.DataFrame(rows).sort_values("mae")
     t["kind"] = np.where(t["Method"] == LABELS[MODEL], "Model", "Baseline")
-    left, right = st.columns([1.2, 1])
+    left, right = st.columns([1, 1.1])
     with left:
         st.subheader("Mean absolute error by method")
         base = alt.Chart(t).encode(
-            alt.Y("Method:N", sort="x", title=None, axis=alt.Axis(labelLimit=220)),
+            alt.Y("Method:N", sort=list(t["Method"]), title=None, axis=alt.Axis(labelLimit=220)),
             alt.X("mae:Q", title="MAE, pickups per zone per 15 min"),
         )
         bars = base.mark_bar(size=18, cornerRadiusEnd=4).encode(
             alt.Color(
-                "kind:N", title=None, scale=alt.Scale(["Model", "Baseline"], [PREDICTED, MUTED])
+                "kind:N",
+                title=None,
+                scale=alt.Scale(domain=["Model", "Baseline"], range=[PREDICTED, MUTED]),
             ),
             tooltip=["Method", alt.Tooltip("mae", format=".3f")],
         )
@@ -357,7 +378,8 @@ def evaluation() -> None:
             alt.X("ts:T"),
             alt.Y("Pickups:Q"),
             alt.Color("Series:N", title=None,
-                      scale=alt.Scale(list(series.values()), [ACTUAL, PREDICTED, BASELINE])),
+                      scale=alt.Scale(domain=list(series.values()),
+                                      range=[ACTUAL, PREDICTED, BASELINE])),
             tooltip=[alt.Tooltip("ts:T", format="%H:%M"), "Series",
                      alt.Tooltip("Pickups", format=".1f")],
         )
@@ -390,6 +412,7 @@ def evaluation() -> None:
                                  r["models"]["previous_interval"]["segments"].items()},
              LABELS[ref]: {k: v["mae"] for k, v in r["models"][ref]["segments"].items()}}
         )  # fmt: skip
+        seg = seg.loc[list(SEGMENTS)].rename(SEGMENTS)
         seg.index.name = "MAE in segment"
         st.dataframe(seg.round(2).reset_index(), hide_index=True)
     st.subheader("Zone-level error")
@@ -428,7 +451,9 @@ def experiments() -> None:
     x = alt.X("Change:Q", title="Relative MAE change, 95% day-bootstrap interval (left is better)",
               axis=alt.Axis(format="+.1%"))  # fmt: skip
     y = alt.Y("Experiment:N", title=None)
-    colour = alt.Color("Decision:N", scale=alt.Scale(["accept", "reject"], [PREDICTED, MUTED]))
+    colour = alt.Color(
+        "Decision:N", scale=alt.Scale(domain=["accept", "reject"], range=[PREDICTED, MUTED])
+    )
     dots = alt.Chart(c).mark_point(filled=True, size=90, opacity=1).encode(
         x, y, colour, alt.Shape("Decision:N"),
         tooltip=["Experiment", "Parent", alt.Tooltip("Change", format="+.2%"), "Hypothesis"],
@@ -457,6 +482,7 @@ PAGES = {
     "Experiment comparison": experiments,
 }
 
+st.html("<style>.block-container{padding-top:2.5rem}</style>")
 st.title("UrbanPulse AI")
 st.caption("Yellow Taxi pickup demand per Manhattan taxi zone, 15 minutes ahead. Research demo.")
 missing = [f.name for f in (RESULTS, PREDICTIONS, GEOJSON) if not f.exists()]

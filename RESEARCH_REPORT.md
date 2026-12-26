@@ -9,7 +9,50 @@ forecast help, and where does it not?
 **Timing.** At 10:00 the forecast covers 10:15 to 10:30. The newest usable interval is 09:45 to
 10:00. The tutorial-style variant that predicts 10:00 to 10:15 is reported as "lead 1".
 
-<!-- FINAL -->
+## Result on the holdout
+
+September and October 2026, scored once with experiment E17 (`reports/evaluation/final_results.json`).
+386,496 scored cells over 61 days, mean count 18.0.
+
+| Method | MAE | RMSE | Poisson deviance | WAPE | Bias |
+|---|---|---|---|---|---|
+| **UrbanPulse model** | **3.32** | **5.52** | **1.30** | **18.4%** | -0.19 |
+| Zone x time-of-week mean | 4.03 | 7.20 | 1.85 | 22.3% | -0.82 |
+| Mean of last 4 weeks | 4.35 | 7.78 | 2.24 | 24.1% | -1.40 |
+| Previous 15 minutes | 4.73 | 7.92 | 2.92 | 26.3% | -0.01 |
+| Same time last week | 4.98 | 8.65 | 3.29 | 27.6% | -0.62 |
+| Same time yesterday | 6.18 | 11.47 | 5.00 | 34.3% | -0.17 |
+| Always zero | 18.03 | 29.26 | 200.4 | 100% | -18.03 |
+
+| Model compared with | MAE change | 95% interval | Days better | Zones better |
+|---|---|---|---|---|
+| Previous 15 minutes | -29.9% | -30.6 to -29.1 | 61 of 61 | 64 of 66 |
+| Zone x time-of-week mean | -17.6% | -21.2 to -14.2 | 61 of 61 | 63 of 66 |
+
+**Verdict.** The model is better than every simple rule tested, by a margin well outside sampling
+noise. The fair measure of its value is the 18% gain over the time-of-week mean, not the 30% over the
+previous interval: a table of weekly averages already captures much of what is predictable.
+
+| MAE by segment | Model | Previous 15 min | Time-of-week mean |
+|---|---|---|---|
+| Weekday | 3.26 | 4.69 | 3.93 |
+| Weekend | 3.47 | 4.85 | 4.30 |
+| Night | 1.80 | 2.87 | 2.09 |
+| Morning | 2.99 | 4.40 | 3.43 |
+| Afternoon | 3.93 | 5.27 | 4.64 |
+| Evening | 4.57 | 6.40 | 5.96 |
+| Busy cells (51 pickups or more) | 9.59 | 13.06 | 13.09 |
+| Quiet cells (9 pickups or fewer) | 1.34 | 1.90 | 1.38 |
+
+- **Where it helps most:** evenings and busy cells, where the errors matter most.
+- **Where it does not help:** quiet cells gain almost nothing over the weekly average. The zones where
+  it loses (120, 128, 153, 194 and 202, depending on the baseline) have almost no pickups.
+- **Busy cells are under-forecast** by 4.5 pickups on average. Part of this is unavoidable, because
+  the group is selected by its high outcome.
+- **Intervals:** the 80% intervals covered 80.7% overall, and 84.7%, 79.9% and 81.0% at low, middle
+  and high forecasts. Per zone, coverage ran from 64% to 97% (median 81%), so do not read them as a
+  guarantee for a given zone.
+- **September and October agree:** MAE 3.29 and 3.35.
 
 ## Related work
 
