@@ -104,3 +104,8 @@ params = { learning_rate = 0.05, max_iter = 500 }
 parent = "E16"
 hypothesis = "Error is still variance-limited, so training on every interval helps further."
 stride = 1
+
+[E18]
+parent = "E16"
+hypothesis = "Larger trees capture more zone-by-time interactions."
+params = { max_leaf_nodes = 127 }

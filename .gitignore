@@ -11,3 +11,4 @@ models/*.joblib
 !data/**/.gitkeep
 !data/raw/manifest.json
 experiments/predictions/
+.claude/
