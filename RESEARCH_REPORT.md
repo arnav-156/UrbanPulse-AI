@@ -91,9 +91,15 @@ Lead 2, five validation months, 950,400 scored cells. Change is relative MAE aga
 | E14 | One model per zone | 3.490 | +3.13% | +2.81 to +3.47 | Reject |
 | E15 | Optimise absolute error | 3.388 | +0.14% | -0.17 to +0.48 | Reject |
 | E16 | E09 and E10 together | 3.321 | -0.66% | -0.72 to -0.59 | **Accept** |
-<!-- E17 -->
+| E17 | Train on every interval | 3.278 | -1.30% | -1.41 to -1.18 | **Accept, final** |
+| E18 | Trees twice as large (127 leaves) | 3.316 | -0.13% | -0.21 to -0.06 | Reject (too small) |
 
-E03 to E15 branch from E02, except E16, which branches from E09.
+E03 to E15 branch from E02, E16 from E09, and E17 and E18 from E16. Runs up to E16 use a subsample of
+intervals to keep the loop short on a laptop. Every run is in `experiments/registry.jsonl`.
+
+**Why I stopped.** New features, other algorithms and larger trees no longer pay. More training data
+still does (E09, E17), and all of the available period is now used. Extending the history further
+back is the most promising next step and is untested.
 
 ## Answers to the research questions
 
@@ -109,22 +115,22 @@ conditions not yet seen in training. Wet intervals average only 3% below the usu
 
 **C. Can it see surges coming?** Mostly not. Define a surge as at least 1.5 times the usual level and
 10 pickups above it (2.5% of cells). The model anticipates 40% of the extra demand. Its MAE there is
-13.1, against 12.9 for simply repeating the last interval. On slumps it anticipates 76%. Surges
+13.0, against 12.9 for simply repeating the last interval. On slumps it anticipates 76%. Surges
 probably need outside information such as events or transit disruption.
 
 **D. Does it generalise across months?** Yes, over the period tested. The model beats the previous
-interval by 26-30% and the time-of-week mean by 12-41% in every validation month. The largest gain
+interval by 27-31% and the time-of-week mean by 13-42% in every validation month. The largest gain
 is in December, when holidays break the weekly pattern. Older data still helps (E11).
 
 **E. Are uncertainty estimates usable?** Yes, on average. Intervals calibrated only on earlier months
-covered 79.7-80.9% of outcomes at the 80% level and 94.6-95.4% at the 95% level. Plain Poisson
-intervals covered 76.5%, because real variance exceeds the mean, by a factor of 2.6 at the busiest
+covered 79.7-80.7% of outcomes at the 80% level and 94.7-95.3% at the 95% level. Plain Poisson
+intervals covered 77.0%, because real variance exceeds the mean, by a factor of 2.5 at the busiest
 forecast level.
 
 ## How much error is left to remove?
 
 If every forecast were the exact expected rate and counts were Poisson, MAE would still be about
-2.67. The E16 model is at 3.32. Real counts vary more than Poisson, so the true floor is higher and
+2.66. The final model is at 3.28 on the same months. Real counts vary more than Poisson, so the true floor is higher and
 the gap smaller than it looks.
 
 ## Uber as a separate population
